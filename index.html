@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Un año caminando contigo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%99%3C/text%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Quicksand:wght@400;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Quicksand:wght@400;600&display=swap" rel="stylesheet"></noscript>
 <style>
@@ -133,7 +134,45 @@ body.grabando #cajita { display: none; }
 .arriba { padding-top: 18px; } .arriba h1 { font-size: 2.8rem; text-shadow: 0 0 16px rgba(60,90,200,.7), 0 2px 6px rgba(5,8,25,.9), 0 0 2px rgba(5,8,25,.9); } .barra { width: min(50vw, 560px); height: 40px; } .barra .pista { top: 17px; height: 8px; } .barra .marca { top: 13px; height: 14px; } .barra #perilla { top: 8px; width: 24px; height: 24px; margin-left: -12px; }
 #mes { width: 460px; top: 150px; } #mes h3 { font-size: 1.5rem; } #mes p { font-size: 1.1rem; } #flor_msg { max-width: 380px; font-size: 1.55rem; }
 }
+/* CANDADO PRIMERO: si el regalo está cerrado, el candado se ve desde el primer instante (antes de que cargue y arranque el resto, que pesa varios MB); el script de abajo en el <head> pone la clase cerrado-temprano */
+html.cerrado-temprano #candado[hidden] { display: flex !important; }
+html.cerrado-temprano .arriba, html.cerrado-temprano .pie, html.cerrado-temprano #lienzo { visibility: hidden; }
 </style>
+<script>
+/* DATOS DEL CANDADO (aquí, arriba de todo, para que el candado salga ANTES que el resto del regalo). REGALO.abre / titulo_cerrado / pista toman estos valores.
+   abre: día y hora en que se abre ("AAAA-MM-DD HH:MM-05:00", -05:00 = hora de Ecuador); "" = siempre abierto. Para revisar con candado: añadir #cerrada a la dirección; para saltarlo: #abierta. */
+var CANDADO = {
+    abre: "2026-12-12 00:00-05:00",   /* vacío = siempre abierto (así se trabaja); la versión para publicar (publicar.php) le pone la fecha de apertura */
+    titulo_cerrado: "Se abre el 12 de diciembre, a la medianoche",   /* lo que dice el candado (se puede usar {nombre}) */
+    pista: "Todavía no es la hora, {nombre}…\nFalta poco, y ya sabes que esperar contigo se me da bien.\nCuando llegue la medianoche, aquí estaré.",   /* el mensaje que se ve mientras espera */
+    nombre: "Mich",
+    forzado: undefined /* atajos #abierta / #cerrada quitados en la versión publicada */
+};
+(function () { // si está cerrado: marca la página, y en cuanto existan los elementos del candado pone el texto y la cuenta regresiva (sin esperar al resto del script)
+    var cuando = CANDADO.abre ? new Date(String(CANDADO.abre).replace(' ', 'T')) : null;
+    var cerrado = CANDADO.forzado ? CANDADO.forzado === 'cerrada' : !!(cuando && !isNaN(cuando.getTime()) && Date.now() < cuando.getTime());
+    if (!cerrado) { return; }
+    document.documentElement.className += ' cerrado-temprano';
+    // DISUASIVOS (solo mientras está cerrado; al abrirse el regalo dejan de actuar): sin menú del clic derecho, sin F12, ni Ctrl+U / Ctrl+S / Ctrl+Shift+I,J,C. Frena al curioso, NO es una protección real: el contenido va dentro del archivo.
+    function sigueCerrado() { return document.documentElement.classList.contains('cerrado-temprano') || (document.body && document.body.classList.contains('cerrado')); }
+    document.addEventListener('contextmenu', function (e) { if (sigueCerrado()) { e.preventDefault(); } });
+    document.addEventListener('keydown', function (e) {
+        if (!sigueCerrado()) { return; }
+        var k = String(e.key).toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+        var herramientas = e.key === 'F12' || (ctrl && e.shiftKey && 'ijc'.indexOf(k) >= 0) || (ctrl && e.altKey && k === 'i') || (ctrl && (k === 'u' || k === 's'));
+        if (herramientas) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    function poner(id, texto) { var el = document.getElementById(id); if (el) { el.textContent = texto; } return !!el; }
+    function pintar() {
+        var falta = cuando && !isNaN(cuando.getTime()) ? Math.max(0, cuando.getTime() - Date.now()) : 0;
+        var listo = poner('cand_titulo', String(CANDADO.titulo_cerrado).replace(/\{nombre\}/g, CANDADO.nombre));
+        poner('cand_pista', String(CANDADO.pista).replace(/\{nombre\}/g, CANDADO.nombre));
+        poner('c_d', Math.floor(falta / 864e5)); poner('c_h', Math.floor(falta % 864e5 / 36e5)); poner('c_m', Math.floor(falta % 36e5 / 6e4)); poner('c_s', Math.floor(falta % 6e4 / 1e3));
+        return listo;
+    }
+    var espera = setInterval(function () { if (pintar()) { clearInterval(espera); CANDADO.reloj = setInterval(pintar, 1000); } }, 30); // el cuerpo de la página llega un instante después
+})();
+</script>
 </head><body>
 <canvas id="lienzo"></canvas>
 <div class="arriba"><h1>Para <span id="nombre"></span></h1><div class="barra" id="barra" role="slider" tabindex="0" aria-label="Avance del camino" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="Arrastra para adelantar o retroceder por el camino"><div class="pista"><div id="avance"></div></div><span id="perilla"></span></div></div>
@@ -163,9 +202,9 @@ var REGALO = {
     "nombre": "Mich",                                     /* su nombre (el apodo «Amosh» va dentro de los textos) */
     "desde": "2025-12-12",                                /* CAMBIAR: el día en que empezó el noviazgo (AAAA-MM-DD); con esto cuenta los días juntos */
     "musica": { "nombre": "Coincidir", "artista": "Macaco", "archivo": "coincidir.m4a" },   /* CANCIÓN DE FONDO con botón 🎵 (pausar/poner): audio/coincidir.m4a (96 kbps, 4 min 34 s). Si "archivo" se deja vacío el botón NO aparece. Suena sin internet, en bucle, y baja sola cuando suena un audio de una cajita. (Hoy la canción está en la cajita «Nuestra canción», con el reproductor de Spotify) */
-    "abre": "2026-12-12 00:00-05:00",   /* ⚠️ DESBLOQUEADO a pedido del usuario (revisión). Para ponerle el candado: "abre": "2026-12-12 00:00-05:00" (AAAA-MM-DD HH:MM, -05:00 = hora de Ecuador). Vacío ("") = siempre abierto. Para revisarlo con el candado puesto: añadir #abierta a la dirección */
-    "titulo_cerrado": "Se abre el 12 de diciembre, a la medianoche",   /* lo que dice el candado (se puede usar {nombre}) */
-    "pista": "Todavía no es la hora, {nombre}…\nFalta poco, y ya sabes que esperar contigo se me da bien.\nCuando llegue la medianoche, aquí estaré.",   /* CAMBIAR: el mensaje que se ve mientras espera */
+    "abre": CANDADO.abre,                              /* el candado vive en el <head> (var CANDADO): ahí se cambia la fecha, el título y la pista */
+    "titulo_cerrado": CANDADO.titulo_cerrado,
+    "pista": CANDADO.pista,
     "cartel_inicio": { "titulo": "Aquí empezó lo nuestro", "fecha": "1 de noviembre de 2025" },   /* el cartel del arco que se ve si se gira la cabeza hacia atrás al empezar */
     "recorrido": "C",                                  /* los escenarios: "A" = empieza en el atardecer y termina con estrellas y luna · "B" = empieza bajo la tormenta, pasa la noche y termina en el atardecer · "C" = empieza de día con lluvia, sale el sol, atardece y termina de noche (para probar: añadir #b o #c a la dirección) */
     "constelaciones": [                                   /* las constelaciones de sus signos, que se ven en el cielo de la noche (se pueden quitar o cambiar; disponibles: Piscis, Libra, Aries) */
@@ -328,7 +367,7 @@ var AUDIOS = /*AUDIOS_INCRUSTADOS*/{"coincidir.m4a":"data:audio/mp4;base64,AAAAH
     var fuerte = /tormenta/.test(location.hash); // añade  #tormenta  al final de la dirección para una tormenta más fuerte (relámpagos cada 1 a 3 segundos)
     if (fuerte) { relampago.siguiente = 1; }
     var FLORES = [[90, 220, 255], [255, 90, 200], [170, 120, 255], [255, 190, 90], [120, 255, 170]];
-    var bloqueado = false, tormentaHasta = 0, imagenes = {}, fechaAbre = D.abre ? new Date(String(D.abre).replace(' ', 'T')) : null, forzado = undefined; /* atajos #abierta / #cerrada quitados en la versión publicada */
+    var bloqueado = false, tormentaHasta = 0, imagenes = {}, fechaAbre = D.abre ? new Date(String(D.abre).replace(' ', 'T')) : null, forzado = CANDADO.forzado;
 
     // Los días juntos: desde el día en que empezaron hasta la fecha de apertura (o hasta hoy, si ya pasó)
     function diasJuntos() {
@@ -2213,6 +2252,7 @@ var AUDIOS = /*AUDIOS_INCRUSTADOS*/{"coincidir.m4a":"data:audio/mp4;base64,AAAAH
     }
 
     function prepararCandado() {
+        clearInterval(CANDADO.reloj); document.documentElement.classList.remove('cerrado-temprano'); // ya cargó todo: el candado sigue por su cuenta (o el regalo se ve si ya no está cerrado)
         bloqueado = estaCerrado(); if (!bloqueado) { return; }
         document.body.classList.add('cerrado');
         document.getElementById('cand_titulo').textContent = String(D.titulo_cerrado).replace(/\{nombre\}/g, D.nombre); ponerParrafos(document.getElementById('cand_pista'), String(D.pista).replace(/\{nombre\}/g, D.nombre));
